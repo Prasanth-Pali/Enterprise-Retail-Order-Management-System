@@ -1,3 +1,4 @@
+using Enterprise_Retail___Order_Management_System.Middleware;
 using Enterprise_Retail___Order_Management_System.Models;
 using Enterprise_Retail___Order_Management_System.Services;
 using Enterprise_Retail___Order_Management_System.Services.Interfaces;
@@ -9,6 +10,7 @@ using System.Text;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
 var jwtKey = builder.Configuration["Jwt:Key"];
 if (string.IsNullOrWhiteSpace(jwtKey) ||
@@ -122,6 +124,7 @@ builder.Services.AddScoped<IPaymentService, PaymentService>();
 
 var app = builder.Build();
 
+app.UseExceptionHandler();
 
 // ===============================
 // Swagger

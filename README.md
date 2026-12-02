@@ -333,6 +333,12 @@ Frontend validation provides immediate user feedback, while backend validation p
 
 ---
 
+## ⚠️ Global Exception Handling
+
+Unhandled API exceptions are logged server-side and returned as a generic Problem Details response with HTTP 500 and a trace ID. Internal exception details are not exposed to clients. Expected validation, authorization, and not-found responses continue to use their existing API status codes.
+
+---
+
 ## 📦 Order Management
 
 Customers can create orders by selecting products and quantities.
@@ -489,6 +495,8 @@ Enterprise-Retail-Order-Management-System
 │   │   ├── Payments/
 │   │   ├── Products/
 │   │   └── Users/
+│   ├── Middleware/
+│   │   └── GlobalExceptionHandler.cs
 │   ├── Models/
 │   ├── Services/
 │   │   └── Interfaces/
