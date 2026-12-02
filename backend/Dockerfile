@@ -1,11 +1,11 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
-COPY ["Enterprise Retail & Order Management System/Enterprise Retail & Order Management System.csproj", "Enterprise Retail & Order Management System/"]
-RUN dotnet restore "Enterprise Retail & Order Management System/Enterprise Retail & Order Management System.csproj"
+COPY ["backend/Enterprise Retail & Order Management System.csproj", "backend/"]
+RUN dotnet restore "backend/Enterprise Retail & Order Management System.csproj"
 
-COPY ["Enterprise Retail & Order Management System/", "Enterprise Retail & Order Management System/"]
-WORKDIR "/src/Enterprise Retail & Order Management System"
+COPY ["backend/", "backend/"]
+WORKDIR /src/backend
 RUN dotnet publish "Enterprise Retail & Order Management System.csproj" \
     --configuration Release \
     --output /app/publish \

@@ -478,7 +478,7 @@ POST   /api/Payments                   # Customer; simulated record only
 ```text
 Enterprise-Retail-Order-Management-System
 │
-├── Enterprise Retail & Order Management System
+├── backend
 │   │
 │   ├── Controllers/
 │   ├── DTOs/
@@ -493,11 +493,12 @@ Enterprise-Retail-Order-Management-System
 │   ├── Properties/
 │   │   └── launchSettings.json
 │   ├── Program.cs
+│   ├── Dockerfile
 │   ├── Enterprise Retail & Order Management System.csproj
 │   ├── appsettings.json
 │   └── RetailFlowDB.sql
 │
-├── enterprise-retail-order-management-ui
+├── frontend
 │   │
 │   ├── src/
 │   │   ├── app/
@@ -521,10 +522,14 @@ Enterprise-Retail-Order-Management-System
 │   │   │   └── app.routes.ts
 │   │   └── environments/
 │   ├── proxy.conf.json
+│   ├── Dockerfile
 │   ├── package.json
 │   ├── package-lock.json
 │   └── angular.json
 │
+├── database/
+│   └── Dockerfile
+├── compose.yaml
 ├── .gitignore
 ├── README.md
 └── Enterprise Retail & Order Management System.slnx
@@ -559,7 +564,7 @@ cd Enterprise-Retail-Order-Management-System
 
 ### 2. Configure SQL Server and local secrets
 
-Run `Enterprise Retail & Order Management System/RetailFlowDB.sql` in SQL Server. It creates `RetailFlowDB`, the tables, and sample categories/products. It does not create user accounts or include fixed password hashes. Run this script once for a fresh database.
+Run `backend/RetailFlowDB.sql` in SQL Server. It creates `RetailFlowDB`, the tables, and sample categories/products. It does not create user accounts or include fixed password hashes. Run this script once for a fresh database.
 
 After starting the API, register an account through the UI or API. Registration currently accepts Gmail addresses and requires a password with uppercase, lowercase, a number, and a special character. To make a local account an admin, update that account directly in your development database:
 
@@ -570,8 +575,8 @@ UPDATE Users SET Role = 'admin' WHERE Email = 'your-admin-email@gmail.com';
 From the repository root, set the connection string and a unique JWT signing key using .NET user secrets. Never commit secrets:
 
 ```powershell
-dotnet user-secrets --project ".\Enterprise Retail & Order Management System\Enterprise Retail & Order Management System.csproj" set "ConnectionStrings:RetailFlowConnection" "Server=.\SQLEXPRESS;Database=RetailFlowDB;Trusted_Connection=True;TrustServerCertificate=True;"
-dotnet user-secrets --project ".\Enterprise Retail & Order Management System\Enterprise Retail & Order Management System.csproj" set "Jwt:Key" "<random secret with at least 32 bytes>"
+dotnet user-secrets --project ".\backend\Enterprise Retail & Order Management System.csproj" set "ConnectionStrings:RetailFlowConnection" "Server=.\SQLEXPRESS;Database=RetailFlowDB;Trusted_Connection=True;TrustServerCertificate=True;"
+dotnet user-secrets --project ".\backend\Enterprise Retail & Order Management System.csproj" set "Jwt:Key" "<random secret with at least 32 bytes>"
 ```
 
 The JWT issuer, audience, expiration, and local CORS origin are configured in the backend `appsettings.json`. For deployment, override `Cors:AllowedOrigins` using environment variables such as `Cors__AllowedOrigins__0` and allow only trusted frontend origins.
@@ -583,13 +588,13 @@ The JWT issuer, audience, expiration, and local CORS origin are configured in th
 From the repository root, run:
 
 ```powershell
-dotnet run --project ".\Enterprise Retail & Order Management System\Enterprise Retail & Order Management System.csproj" --launch-profile http
+dotnet run --project ".\backend\Enterprise Retail & Order Management System.csproj" --launch-profile http
 ```
 
 The HTTP launch profile listens at `http://localhost:5150`; Swagger is at `http://localhost:5150/swagger`. To run from the backend directory instead:
 
 ```powershell
-Set-Location ".\Enterprise Retail & Order Management System"
+Set-Location ".\backend"
 dotnet run --launch-profile http
 ```
 
@@ -604,7 +609,7 @@ After startup, register a user, then optionally promote a local development acco
 Open another terminal:
 
 ```bash
-cd enterprise-retail-order-management-ui
+cd frontend
 ```
 
 Install the exact dependencies from the lock file and start the dev server:
@@ -621,11 +626,11 @@ The app is at `http://localhost:4200`. The Angular dev-server proxy forwards `/a
 Run the backend build from the repository root and frontend commands from the UI directory:
 
 ```bash
-dotnet build ".\Enterprise Retail & Order Management System\Enterprise Retail & Order Management System.csproj"
+dotnet build ".\backend\Enterprise Retail & Order Management System.csproj"
 ```
 
 ```bash
-cd enterprise-retail-order-management-ui
+cd frontend
 npm run build
 npm test -- --watch=false
 ```
@@ -643,30 +648,17 @@ The workflow currently provides continuous integration (build and test checks); 
 
 ### Run with Docker
 
-Each service has its own Dockerfile. Build the images independently from the repository root:
+Each service has its own Dockerfile. To build and start all three services, copy the example environment file, set a strong SQL Server password and a random JWT key of at least 32 bytes, then run Compose:
 
 ```powershell
-docker build -f "Enterprise Retail & Order Management System\Dockerfile" -t retailflow-api .
-docker build -f "enterprise-retail-order-management-ui\Dockerfile" -t retailflow-ui .
-docker build -f "database\Dockerfile" -t retailflow-db .
+Copy-Item .env.example .env
+# Edit .env and set MSSQL_SA_PASSWORD and JWT_KEY.
+docker compose up --build -d
 ```
 
-Start the database on a shared Docker network and persist its data in a named volume. Replace the password placeholder with a unique, strong SQL Server password:
+Compose builds the backend, frontend, and SQL Server images separately. The API waits for SQL Server to accept connections. Run `backend/RetailFlowDB.sql` against the SQL Server on `localhost,1433` once to create the database and tables before using the API, as described in the SQL Server setup section above.
 
-```powershell
-docker network create retailflow
-docker volume create retailflow-sql-data
-docker run -d --name retailflow-db --network retailflow -p 1433:1433 -e ACCEPT_EULA=Y -e MSSQL_PID=Developer -e "MSSQL_SA_PASSWORD=<strong-password>" -v retailflow-sql-data:/var/opt/mssql retailflow-db
-```
-
-Run `Enterprise Retail & Order Management System/RetailFlowDB.sql` against this SQL Server once to create the database and tables, as described in the SQL Server setup section above. Then start the API and frontend, replacing the JWT placeholder with a random secret of at least 32 bytes:
-
-```powershell
-docker run -d --name retailflow-api --network retailflow -p 5150:8080 -e "ConnectionStrings__RetailFlowConnection=Server=retailflow-db;Database=RetailFlowDB;User Id=sa;Password=<strong-password>;TrustServerCertificate=True;Encrypt=True;" -e "Jwt__Key=<random-32-byte-secret>" -e "Cors__AllowedOrigins__0=http://localhost:8080" retailflow-api
-docker run -d --name retailflow-ui --network retailflow -p 8080:80 -e API_UPSTREAM=http://retailflow-api:8080 retailflow-ui
-```
-
-The UI is available at `http://localhost:8080`, and the API at `http://localhost:5150`. The UI's Nginx server forwards `/api` requests to the API container. Swagger is enabled only in the API's Development environment. Keep database credentials and the JWT key private; do not commit them to source control.
+The UI is available at `http://localhost:8080`, and the API at `http://localhost:5150`. The UI's Nginx server forwards `/api` requests to the API container. Swagger is enabled only in the API's Development environment. Stop the services with `docker compose down`; the named database volume is retained. Keep `.env` private and do not commit credentials or the JWT key.
 
 ---
 
