@@ -64,7 +64,9 @@ RetailFlow provides product and category management, customer shopping, order pr
 * Why RetailFlow section
 * Login navigation
 * Responsive design
-* Dark glassmorphism UI
+* Black-and-gold visual theme across the application
+* 3D card interactions, animated dashboard charts, and staggered page entrances
+* Reduced-motion support for users who prefer less animation
 
 ---
 
@@ -520,7 +522,8 @@ Enterprise-Retail-Order-Management-System
 │   │   │   ├── services/
 │   │   │   ├── app.config.ts
 │   │   │   └── app.routes.ts
-│   │   └── environments/
+│   │   ├── environments/
+│   │   └── styles.css
 │   ├── proxy.conf.json
 │   ├── Dockerfile
 │   ├── package.json
