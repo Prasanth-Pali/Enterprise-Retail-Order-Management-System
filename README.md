@@ -643,35 +643,30 @@ The workflow currently provides continuous integration (build and test checks); 
 
 ### Run with Docker
 
-The root-level `Dockerfile` builds the API and Angular frontend. By default, its final image runs both behind Nginx in one container, suitable for a single web service. Docker Compose can also run them as separate containers using their individual Dockerfile targets. SQL Server remains external; create the database with the SQL script described above and ensure the API container can reach it.
-
-1. Copy `.env.example` to `.env`, then set `RETAILFLOW_CONNECTION_STRING` to a connection string reachable from Docker and `JWT_KEY` to a random secret of at least 32 bytes. Keep `.env` private; it is excluded from Git.
-2. Start both services from the repository root:
+Each service has its own Dockerfile. Build the images independently from the repository root:
 
 ```powershell
-Copy-Item .env.example .env
-# Edit .env and provide the database connection string and JWT key.
-docker compose up --build
+docker build -f "Enterprise Retail & Order Management System\Dockerfile" -t retailflow-api .
+docker build -f "enterprise-retail-order-management-ui\Dockerfile" -t retailflow-ui .
+docker build -f "database\Dockerfile" -t retailflow-db .
 ```
 
-The UI is available at `http://localhost:8080`, and the API at `http://localhost:5150`. Swagger is enabled only in the API's Development environment. The UI's Nginx server forwards `/api` requests to the API container. For a database running on the host machine, configure SQL Server to accept connections from Docker and use a host-reachable address in the connection string (for example, `host.docker.internal` where supported).
+Start the database on a shared Docker network and persist its data in a named volume. Replace the password placeholder with a unique, strong SQL Server password:
 
-### Deploy to Render as one service
+```powershell
+docker network create retailflow
+docker volume create retailflow-sql-data
+docker run -d --name retailflow-db --network retailflow -p 1433:1433 -e ACCEPT_EULA=Y -e MSSQL_PID=Developer -e "MSSQL_SA_PASSWORD=<strong-password>" -v retailflow-sql-data:/var/opt/mssql retailflow-db
+```
 
-This repository's default Dockerfile target runs the API and Angular UI in one Render web service. Nginx listens on Render's `PORT`, serves the UI, and proxies `/api` requests to the API on the same container. SQL Server remains external and must be reachable from the Render service.
+Run `Enterprise Retail & Order Management System/RetailFlowDB.sql` against this SQL Server once to create the database and tables, as described in the SQL Server setup section above. Then start the API and frontend, replacing the JWT placeholder with a random secret of at least 32 bytes:
 
-1. In Render, create a **Web Service** from this repository and select the `master` branch.
-2. Choose **Docker** as the runtime. Keep the root directory at the repository root, use the root `Dockerfile`, and leave the Docker command and Docker build target empty. The default final Dockerfile stage runs both applications.
-3. Add these variables under the service's **Environment** settings:
-   * `ConnectionStrings__RetailFlowConnection` — the SQL Server connection string reachable from Render.
-   * `Jwt__Key` — a private random secret with at least 32 bytes.
-   * `PORT` is provided by Render; do not set it to `8080` or `80`.
-4. Remove any `API_UPSTREAM` override left over from trying to deploy the frontend separately. The combined image routes API requests to its local API automatically.
-5. Deploy the service. Open the Render service URL to load the UI; API requests are sent through that same URL under `/api`.
+```powershell
+docker run -d --name retailflow-api --network retailflow -p 5150:8080 -e "ConnectionStrings__RetailFlowConnection=Server=retailflow-db;Database=RetailFlowDB;User Id=sa;Password=<strong-password>;TrustServerCertificate=True;Encrypt=True;" -e "Jwt__Key=<random-32-byte-secret>" -e "Cors__AllowedOrigins__0=http://localhost:8080" retailflow-api
+docker run -d --name retailflow-ui --network retailflow -p 8080:80 -e API_UPSTREAM=http://retailflow-api:8080 retailflow-ui
+```
 
-Do not use the `api` Docker Compose hostname in Render: it only resolves when the API and frontend are separate Compose containers. For a database hosted outside Render, allow the Render service to connect to it and use a host/connection string appropriate for that network. Keep the connection string and JWT key in Render's environment settings, not in source control.
-
-To stop the containers, press Ctrl+C and run `docker compose down`.
+The UI is available at `http://localhost:8080`, and the API at `http://localhost:5150`. The UI's Nginx server forwards `/api` requests to the API container. Swagger is enabled only in the API's Development environment. Keep database credentials and the JWT key private; do not commit them to source control.
 
 ---
 
